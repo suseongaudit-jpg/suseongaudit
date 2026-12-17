@@ -129,7 +129,6 @@ function MainApp() {
   // Data State
   const [publishedCases, setPublishedCases] = useState<AuditCaseRecord[]>([]);
   const [casesLoading, setCasesLoading] = useState(true);
-  const [casesRefreshing, setCasesRefreshing] = useState(false);
   const [quotaNotice, setQuotaNotice] = useState<string | null>(null);
   const [adminCases, setAdminCases] = useState<AuditCaseRecord[]>([]);
   const [adminFiles, setAdminFiles] = useState<AuditFileRecord[]>([]);
@@ -219,9 +218,8 @@ function MainApp() {
   }, []);
 
   // Cache-first Published Cases Loader (6-hour TTL + skip redundant IndexedDB reads on tab switches)
-  const loadPublishedCases = useCallback(async (force = false) => {
+  const loadPublishedCases = useCallback(async () => {
     if (
-      !force &&
       publishedLoadedRef.current &&
       publishedSyncedAtRef.current > 0 &&
       Date.now() - publishedSyncedAtRef.current < PUBLISHED_CASES_CACHE_TTL_MS &&
@@ -230,27 +228,23 @@ function MainApp() {
       return;
     }
 
-    let hasCachedCases = publishedLoadedRef.current;
-    if (!force) {
-      const cached = await getCachedPublishedCases();
-      hasCachedCases = Boolean(cached && cached.cases.length > 0);
-      if (hasCachedCases && cached) {
-        setPublishedCases(cached.cases);
-        setCasesLoading(false);
-        publishedLoadedRef.current = true;
-      }
+    const cached = await getCachedPublishedCases();
+    const hasCachedCases =
+      publishedLoadedRef.current || Boolean(cached && cached.cases.length > 0);
+    if (cached && cached.cases.length > 0) {
+      setPublishedCases(cached.cases);
+      setCasesLoading(false);
+      publishedLoadedRef.current = true;
+    }
 
-      const isCacheFresh =
-        Boolean(cached) &&
-        cached!.syncedAt > 0 &&
-        Date.now() - cached!.syncedAt < PUBLISHED_CASES_CACHE_TTL_MS;
+    const isCacheFresh =
+      Boolean(cached) &&
+      cached!.syncedAt > 0 &&
+      Date.now() - cached!.syncedAt < PUBLISHED_CASES_CACHE_TTL_MS;
 
-      if (hasCachedCases && isCacheFresh && cached) {
-        publishedSyncedAtRef.current = cached.syncedAt;
-        return;
-      }
-    } else {
-      setCasesRefreshing(true);
+    if (cached && cached.cases.length > 0 && isCacheFresh) {
+      publishedSyncedAtRef.current = cached.syncedAt;
+      return;
     }
 
     try {
@@ -274,10 +268,6 @@ function MainApp() {
         );
       } else {
         setDataError(err instanceof Error ? err : new Error('감사사례를 불러오지 못했습니다.'));
-      }
-    } finally {
-      if (force) {
-        setCasesRefreshing(false);
       }
     }
   }, []);
@@ -313,7 +303,7 @@ function MainApp() {
       return;
     }
 
-    void loadPublishedCases(false);
+    void loadPublishedCases();
   }, [activeView, loadPublishedCases]);
 
   // Keep per-browser favorites & quiz stats synchronized across tabs when signed out
@@ -1018,14 +1008,6 @@ function MainApp() {
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <span>감사사례 아카이브 · 수성구 자체감사 결과 자료 관리 및 키워드 검색 시스템</span>
           <div className="flex items-center gap-4">
-            <button
-              type="button"
-              disabled={casesRefreshing || casesLoading}
-              onClick={() => void loadPublishedCases(true)}
-              className="hover:text-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              {casesRefreshing ? '불러오는 중...' : '최신 자료 새로고침'}
-            </button>
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
