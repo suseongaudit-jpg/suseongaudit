@@ -8,6 +8,7 @@ import {
   Dices,
   FileText,
   LogIn,
+  NotebookPen,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -15,7 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { AUDIT_CATEGORIES, type AuditCaseRecord } from '../types/audit';
+import { AUDIT_CATEGORIES, type AuditCaseRecord, type UserCaseMemoEntry } from '../types/audit';
 import { buildSearchText } from '../lib/hwpxParser';
 import { fetchAiSummaryForCase, getCachedAiSummary } from '../lib/aiSummaryClient';
 import { AuditCaseCard } from './AuditCaseCard';
@@ -65,6 +66,9 @@ interface IndexedAuditCase {
   legalCompact: string;
   findingLower: string;
   findingCompact: string;
+  memoLower: string;
+  memoCompact: string;
+  hasMemo: boolean;
   serialNumber: number;
   createdAtMs: number;
 }
@@ -120,8 +124,12 @@ interface SearchPortalProps {
   onSignInForFavorites?: () => void;
   viewMode?: 'search' | 'favorites';
   favoriteIds: string[];
+  caseMemos?: Record<string, UserCaseMemoEntry>;
+  isMemosSyncing?: boolean;
   onToggleFavorite: (id: string) => void;
   onClearFavorites: () => void;
+  onSaveCaseMemo?: (id: string, content: string) => Promise<void>;
+  onDeleteCaseMemo?: (id: string) => Promise<void>;
   onNavigateAdmin: () => void;
   onNavigateSearch?: () => void;
   externalKeywordRequest?: { keyword: string; seq: number } | null;
@@ -139,8 +147,12 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
   onSignInForFavorites,
   viewMode = 'search',
   favoriteIds,
+  caseMemos = {},
+  isMemosSyncing = false,
   onToggleFavorite,
   onClearFavorites,
+  onSaveCaseMemo,
+  onDeleteCaseMemo,
   onNavigateAdmin,
   onNavigateSearch,
   externalKeywordRequest = null,
@@ -154,6 +166,7 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('전체');
   const [selectedYear, setSelectedYear] = useState<string>('전체');
   const [selectedReport, setSelectedReport] = useState<string>('전체');
+  const [onlyWithMemos, setOnlyWithMemos] = useState(false);
   const [sortBy, setSortBy] = useState<'saved' | 'relevance' | 'year' | 'title'>(
     isFavoritesView ? 'saved' : 'title'
   );
@@ -192,6 +205,7 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
     setSelectedCategory('전체');
     setSelectedYear('전체');
     setSelectedReport('전체');
+    setOnlyWithMemos(false);
     setSortBy(viewMode === 'favorites' ? 'saved' : 'title');
     setCurrentPage(1);
     setFocusedCaseId(null);
@@ -213,6 +227,7 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
     setSelectedCategory('전체');
     setSelectedYear('전체');
     setSelectedReport('전체');
+    setOnlyWithMemos(false);
     setSortBy('relevance');
     setCurrentPage(1);
     setFocusedCaseId(null);
@@ -229,9 +244,11 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
 
   const indexedAllCases = useMemo<IndexedAuditCase[]>(() => {
     return cases.map((item) => {
-      let haystackLower = (item.searchText || '').toLowerCase();
-      if (!haystackLower) {
-        haystackLower = buildSearchText({
+      const isFavorited = favoriteIdSet.has(item.id);
+      const memoContent = isFavorited ? (caseMemos[item.id]?.content || '').trim() : '';
+      let baseHaystackLower = (item.searchText || '').toLowerCase();
+      if (!baseHaystackLower) {
+        baseHaystackLower = buildSearchText({
           caseNumber: item.caseNumber,
           title: item.title,
           auditYear: item.auditYear,
@@ -244,6 +261,8 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
           fileName: item.fileName,
         });
       }
+      const memoLower = memoContent.toLowerCase();
+      const haystackLower = memoLower ? `${baseHaystackLower} ${memoLower}` : baseHaystackLower;
       const titleLower = item.title.toLowerCase();
       const kwLower = (item.keywords || []).join(' ').toLowerCase();
       const legalLower = item.legalBasis.toLowerCase();
@@ -262,11 +281,14 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
         legalCompact: legalLower.replace(/\s+/g, ''),
         findingLower,
         findingCompact: findingLower.replace(/\s+/g, ''),
+        memoLower,
+        memoCompact: memoLower.replace(/\s+/g, ''),
+        hasMemo: memoContent.length > 0,
         serialNumber: Number(item.caseNumber.match(/\d+/)?.[0] || 0),
         createdAtMs: item.createdAt?.toMillis?.() || 0,
       };
     });
-  }, [cases]);
+  }, [cases, caseMemos, favoriteIdSet]);
 
   const indexedBaseCases = useMemo(() => {
     if (!isFavoritesView) return indexedAllCases;
@@ -332,8 +354,16 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
     }
   }, [availableReports, selectedReport]);
 
+  const memoCountInScope = useMemo(
+    () => indexedBaseCases.filter((entry) => entry.hasMemo).length,
+    [indexedBaseCases]
+  );
+
   const nonCategoryFilteredCases = useMemo(() => {
     return indexedBaseCases.filter((entry) => {
+      if (onlyWithMemos && !entry.hasMemo) {
+        return false;
+      }
       if (selectedYear !== '전체' && String(entry.item.auditYear) !== selectedYear) {
         return false;
       }
@@ -348,7 +378,7 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
           (compact.length > 0 && entry.haystackCompact.includes(compact))
       );
     });
-  }, [indexedBaseCases, normalizedSearchTerms, selectedReport, selectedYear]);
+  }, [indexedBaseCases, normalizedSearchTerms, onlyWithMemos, selectedReport, selectedYear]);
 
   const categoryCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -366,7 +396,8 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
     queryText.trim() !== '' ||
     selectedCategory !== '전체' ||
     selectedYear !== '전체' ||
-    selectedReport !== '전체';
+    selectedReport !== '전체' ||
+    onlyWithMemos;
 
   const filteredCases = useMemo(() => {
     if (!isFavoritesView && !hasActiveFilters) return [];
@@ -393,6 +424,13 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
               (hasCompact && entry.kwCompact.includes(compact))
             ) {
               score += 6;
+            }
+            if (
+              entry.memoLower &&
+              (entry.memoLower.includes(lower) ||
+                (hasCompact && entry.memoCompact.includes(compact)))
+            ) {
+              score += 5;
             }
             if (
               entry.legalLower.includes(lower) ||
@@ -461,7 +499,7 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [queryText, selectedCategory, selectedYear, selectedReport, sortBy]);
+  }, [queryText, selectedCategory, selectedYear, selectedReport, onlyWithMemos, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCases.length / ITEMS_PER_PAGE));
 
@@ -549,6 +587,7 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
     setSelectedCategory('전체');
     setSelectedYear('전체');
     setSelectedReport('전체');
+    setOnlyWithMemos(false);
     setSortBy(isFavoritesView ? 'saved' : 'title');
     setCurrentPage(1);
     setFocusedCaseId(null);
@@ -678,9 +717,9 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
                     <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
                       <Cloud className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>
-                        {isFavoritesSyncing
-                          ? 'Google 계정에 즐겨찾기를 동기화하는 중...'
-                          : `${userEmail || 'Google 계정'}에 자동 동기화됨`}
+                        {isFavoritesSyncing || isMemosSyncing
+                          ? 'Google 계정에 즐겨찾기·메모를 동기화하는 중...'
+                          : `${userEmail || 'Google 계정'}에 즐겨찾기·메모 자동 동기화됨`}
                       </span>
                     </span>
                   ) : (
@@ -953,6 +992,22 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
                 <option value="year">감사연도순</option>
               </select>
 
+              {(memoCountInScope > 0 || onlyWithMemos) && (
+                <button
+                  type="button"
+                  aria-pressed={onlyWithMemos}
+                  onClick={() => setOnlyWithMemos((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap tabular-nums cursor-pointer ${
+                    onlyWithMemos
+                      ? 'bg-amber-50 text-amber-900 border-amber-300'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <NotebookPen className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                  <span>내 메모 ({memoCountInScope})</span>
+                </button>
+              )}
+
               {hasActiveFilters && (
                 <button
                   type="button"
@@ -1110,12 +1165,17 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
                   isSummaryLoading={isSummaryLoading}
                   summaryError={summaryError}
                   isSummaryVisible={isSummaryVisible}
+                  memoText={caseMemos[focusedCase.id]?.content || ''}
+                  memoUpdatedAtMs={caseMemos[focusedCase.id]?.updatedAtMs || 0}
+                  isMemoCloudSynced={isFavoritesCloudSynced}
                   onToggleFavorite={handleToggleFavoriteStable}
                   onToggleCollapse={toggleCardCollapse}
                   onToggleAiSummary={handleToggleAiSummary}
                   onRetryAiSummary={handleRetryAiSummary}
                   onCloseAiSummary={handleCloseAiSummary}
                   onKeywordClick={handleKeywordClick}
+                  onSaveMemo={onSaveCaseMemo}
+                  onDeleteMemo={onDeleteCaseMemo}
                 />
               );
             })()}
@@ -1179,12 +1239,17 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
                 isSummaryLoading={isSummaryLoading}
                 summaryError={summaryError}
                 isSummaryVisible={isSummaryVisible}
+                memoText={caseMemos[record.id]?.content || ''}
+                memoUpdatedAtMs={caseMemos[record.id]?.updatedAtMs || 0}
+                isMemoCloudSynced={isFavoritesCloudSynced}
                 onToggleFavorite={handleToggleFavoriteStable}
                 onToggleCollapse={toggleCardCollapse}
                 onToggleAiSummary={handleToggleAiSummary}
                 onRetryAiSummary={handleRetryAiSummary}
                 onCloseAiSummary={handleCloseAiSummary}
                 onKeywordClick={handleKeywordClick}
+                onSaveMemo={onSaveCaseMemo}
+                onDeleteMemo={onDeleteCaseMemo}
               />
             );
           })}

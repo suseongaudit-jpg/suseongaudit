@@ -123,4 +123,9 @@ export interface ParsedHwpxResult {
   cases: DraftAuditCase[];
 }
 
+export interface UserCaseMemoEntry {
+  content: string;
+  updatedAtMs: number;
+}
+
 export const BOOTSTRAP_ADMIN_EMAIL = 'suseongaudit@gmail.com';

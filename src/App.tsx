@@ -12,13 +12,17 @@ import {
   checkIsAdmin,
   clearUserFavorites,
   clearUserQuizStats,
+  deleteUserCaseMemo,
   fetchAdminsListOnce,
   fetchAllAuditCasesAdminOnce,
   fetchAuditFilesAdminOnce,
   fetchPublishedAuditCasesOnce,
+  mergeUserCaseMemos,
   mergeUserFavorites,
   removeUserFavorite,
+  saveUserCaseMemo,
   saveUserQuizStats,
+  subscribeUserCaseMemos,
   subscribeUserFavorites,
   subscribeUserQuizStats,
 } from './lib/auditService';
@@ -28,6 +32,13 @@ import {
   PUBLISHED_CASES_CACHE_TTL_MS,
   saveCachedPublishedCases,
 } from './lib/casesLocalCache';
+import {
+  CASE_MEMOS_STORAGE_KEY,
+  clearLocalCaseMemos,
+  getSavedCaseMemos,
+  normalizeCaseMemoContent,
+  saveCaseMemos,
+} from './lib/caseMemosStorage';
 import {
   FAVORITES_STORAGE_KEY,
   getSavedFavoriteIds,
@@ -50,6 +61,7 @@ import type {
   AdminUserRecord,
   AuditCaseRecord,
   AuditFileRecord,
+  UserCaseMemoEntry,
 } from './types/audit';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SearchPortal } from './components/SearchPortal';
@@ -112,6 +124,15 @@ function MainApp() {
   const effectiveQuizStatsRef = useRef<QuizStats>(localQuizStats);
   const quizWriteChainRef = useRef<Promise<void>>(Promise.resolve());
 
+  const [localCaseMemos, setLocalCaseMemos] = useState<Record<string, UserCaseMemoEntry>>(() =>
+    getSavedCaseMemos()
+  );
+  const [cloudCaseMemos, setCloudCaseMemos] = useState<Record<string, UserCaseMemoEntry>>({});
+  const [cloudMemosReady, setCloudMemosReady] = useState(false);
+  const [memosSyncing, setMemosSyncing] = useState(false);
+  const memoMergedUidRef = useRef<string | null>(null);
+  const pendingMemoOpsRef = useRef<Set<string>>(new Set());
+
   // Auth & Role State
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -145,6 +166,7 @@ function MainApp() {
   const publishedCasesRef = useRef<AuditCaseRecord[]>(publishedCases);
   const cloudFavoriteIdsRef = useRef<string[]>(cloudFavoriteIds);
   const cloudQuizStatsRef = useRef<QuizStats | null>(cloudQuizStats);
+  const cloudCaseMemosRef = useRef<Record<string, UserCaseMemoEntry>>(cloudCaseMemos);
   const isMountedRef = useRef(true);
   useEffect(() => {
     isMountedRef.current = true;
@@ -164,6 +186,9 @@ function MainApp() {
   useEffect(() => {
     cloudQuizStatsRef.current = cloudQuizStats;
   }, [cloudQuizStats]);
+  useEffect(() => {
+    cloudCaseMemosRef.current = cloudCaseMemos;
+  }, [cloudCaseMemos]);
 
   if (dataError) {
     throw dataError;
@@ -194,6 +219,12 @@ function MainApp() {
         const freshLocalQuiz = loadQuizStats();
         setLocalQuizStats(freshLocalQuiz);
         effectiveQuizStatsRef.current = freshLocalQuiz;
+        memoMergedUidRef.current = null;
+        cloudCaseMemosRef.current = {};
+        setCloudCaseMemos({});
+        setCloudMemosReady(false);
+        setMemosSyncing(false);
+        setLocalCaseMemos(getSavedCaseMemos());
         adminLoadedRef.current = false;
         adminBootstrapLoadedRef.current = false;
         setAdminCases([]);
@@ -306,7 +337,7 @@ function MainApp() {
     void loadPublishedCases();
   }, [activeView, loadPublishedCases]);
 
-  // Keep per-browser favorites & quiz stats synchronized across tabs when signed out
+  // Keep per-browser favorites, quiz stats & case memos synchronized across tabs when signed out
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
       if (e.key === FAVORITES_STORAGE_KEY && !canSyncFavorites) {
@@ -314,6 +345,9 @@ function MainApp() {
       }
       if (e.key === QUIZ_STATS_STORAGE_KEY && !canSyncFavorites) {
         setLocalQuizStats(loadQuizStats());
+      }
+      if (e.key === CASE_MEMOS_STORAGE_KEY && !canSyncFavorites) {
+        setLocalCaseMemos(getSavedCaseMemos());
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -467,6 +501,193 @@ function MainApp() {
       setFavoritesSyncing(false);
     }
   };
+
+  // Subscribe to Firestore User Case Work Memos when signed in
+  useEffect(() => {
+    if (!verifiedUid) {
+      cloudCaseMemosRef.current = {};
+      setCloudCaseMemos({});
+      setCloudMemosReady(false);
+      setMemosSyncing(false);
+      return;
+    }
+
+    setCloudMemosReady(false);
+    const unsub = subscribeUserCaseMemos(
+      verifiedUid,
+      (memos) => {
+        cloudCaseMemosRef.current = memos;
+        setCloudCaseMemos(memos);
+        setCloudMemosReady(true);
+      },
+      (err) => {
+        setCloudMemosReady(true);
+        if (isQuotaExceededError(err)) {
+          setQuotaNotice((prev) => prev || QUOTA_EXCEEDED_WITH_CACHE_MSG);
+        } else {
+          setDataError(err);
+        }
+      }
+    );
+    return () => unsub();
+  }, [verifiedUid]);
+
+  // One-time seamless merge of browser-local case memos into Firestore on Google login
+  useEffect(() => {
+    if (!verifiedUid || !cloudMemosReady || casesLoading) {
+      return;
+    }
+    if (memoMergedUidRef.current === verifiedUid) {
+      return;
+    }
+
+    const targetUid = verifiedUid;
+    memoMergedUidRef.current = targetUid;
+    const savedLocal = getSavedCaseMemos();
+    const localEntries = Object.entries(savedLocal);
+    if (localEntries.length === 0) {
+      return;
+    }
+
+    const publishedSet = new Set(publishedCasesRef.current.map((c) => c.id));
+    const currentCloud = cloudCaseMemosRef.current;
+    const toUpload: Array<{ caseId: string; content: string; docExists: boolean }> = [];
+
+    for (const [caseId, localEntry] of localEntries) {
+      if (!publishedSet.has(caseId)) continue;
+      const cloudEntry = currentCloud[caseId];
+      if (!cloudEntry) {
+        toUpload.push({ caseId, content: localEntry.content, docExists: false });
+      } else if (
+        cloudEntry.content !== localEntry.content &&
+        localEntry.updatedAtMs > cloudEntry.updatedAtMs
+      ) {
+        toUpload.push({ caseId, content: localEntry.content, docExists: true });
+      }
+    }
+
+    const runMerge = async () => {
+      setMemosSyncing(true);
+      try {
+        if (toUpload.length > 0) {
+          await mergeUserCaseMemos(targetUid, toUpload);
+        }
+        if (isMountedRef.current && activeVerifiedUidRef.current === targetUid) {
+          clearLocalCaseMemos();
+          setLocalCaseMemos({});
+        }
+      } catch (err) {
+        if (isMountedRef.current && activeVerifiedUidRef.current === targetUid) {
+          setAuthError(
+            isQuotaExceededError(err)
+              ? 'Firebase 일일 할당량이 초과되어 브라우저 메모를 계정에 동기화할 수 없습니다.'
+              : '브라우저 메모를 계정에 동기화하는 중 오류가 발생했습니다.'
+          );
+        }
+      } finally {
+        if (isMountedRef.current && activeVerifiedUidRef.current === targetUid) {
+          setMemosSyncing(false);
+        }
+      }
+    };
+
+    void runMerge();
+  }, [verifiedUid, cloudMemosReady, casesLoading]);
+
+  const caseMemos = useMemo(() => {
+    if (!canSyncFavorites) return localCaseMemos;
+    if (!cloudMemosReady) return localCaseMemos;
+    if (memoMergedUidRef.current !== verifiedUid && Object.keys(localCaseMemos).length > 0) {
+      return { ...cloudCaseMemos, ...localCaseMemos };
+    }
+    return cloudCaseMemos;
+  }, [canSyncFavorites, cloudCaseMemos, cloudMemosReady, localCaseMemos, verifiedUid]);
+
+  const handleDeleteCaseMemo = useCallback(
+    async (caseId: string) => {
+      if (!canSyncFavorites || !user) {
+        setLocalCaseMemos((prev) => {
+          if (!(caseId in prev)) return prev;
+          const next = { ...prev };
+          delete next[caseId];
+          saveCaseMemos(next);
+          return next;
+        });
+        return;
+      }
+
+      if (pendingMemoOpsRef.current.has(caseId)) {
+        return;
+      }
+
+      const existsInCloud = Boolean(cloudCaseMemosRef.current[caseId]);
+      if (!existsInCloud) {
+        return;
+      }
+
+      pendingMemoOpsRef.current.add(caseId);
+      try {
+        await deleteUserCaseMemo(user.uid, caseId);
+      } catch (err) {
+        throw new Error(
+          isQuotaExceededError(err)
+            ? 'Firebase 일일 할당량이 초과되어 메모를 삭제할 수 없습니다.'
+            : '메모를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+        );
+      } finally {
+        pendingMemoOpsRef.current.delete(caseId);
+      }
+    },
+    [canSyncFavorites, user]
+  );
+
+  const handleSaveCaseMemo = useCallback(
+    async (caseId: string, rawContent: string) => {
+      const cleanContent = normalizeCaseMemoContent(rawContent);
+      if (!cleanContent) {
+        await handleDeleteCaseMemo(caseId);
+        return;
+      }
+
+      if (!canSyncFavorites || !user) {
+        setLocalCaseMemos((prev) => {
+          const next: Record<string, UserCaseMemoEntry> = {
+            ...prev,
+            [caseId]: {
+              content: cleanContent,
+              updatedAtMs: Date.now(),
+            },
+          };
+          saveCaseMemos(next);
+          return next;
+        });
+        return;
+      }
+
+      if (pendingMemoOpsRef.current.has(caseId)) {
+        return;
+      }
+
+      const existingEntry = cloudCaseMemosRef.current[caseId];
+      if (existingEntry?.content === cleanContent) {
+        return;
+      }
+
+      pendingMemoOpsRef.current.add(caseId);
+      try {
+        await saveUserCaseMemo(user.uid, caseId, cleanContent, Boolean(existingEntry));
+      } catch (err) {
+        throw new Error(
+          isQuotaExceededError(err)
+            ? 'Firebase 일일 할당량이 초과되어 메모를 저장할 수 없습니다.'
+            : '메모를 계정에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+        );
+      } finally {
+        pendingMemoOpsRef.current.delete(caseId);
+      }
+    },
+    [canSyncFavorites, handleDeleteCaseMemo, user]
+  );
 
   // Subscribe to Firestore User Quiz Stats when signed in
   useEffect(() => {
@@ -763,15 +984,17 @@ function MainApp() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveView('quiz')}
-                className={`relative py-1 border-b-2 border-transparent transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === 'quiz'
+                onClick={() => setActiveView('favorites')}
+                className={`relative py-1 border-b-2 border-transparent transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
+                  activeView === 'favorites'
                     ? 'text-slate-900 font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <span>감사 퀴즈</span>
-                {activeView === 'quiz' && (
+                <span>
+                  {validFavoriteCount > 0 ? `즐겨찾기 (${validFavoriteCount})` : '즐겨찾기'}
+                </span>
+                {activeView === 'favorites' && (
                   <motion.span
                     layoutId="header-nav-underline"
                     transition={
@@ -786,17 +1009,15 @@ function MainApp() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveView('favorites')}
-                className={`relative py-1 border-b-2 border-transparent transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
-                  activeView === 'favorites'
+                onClick={() => setActiveView('quiz')}
+                className={`relative py-1 border-b-2 border-transparent transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === 'quiz'
                     ? 'text-slate-900 font-semibold'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <span>
-                  {validFavoriteCount > 0 ? `즐겨찾기 (${validFavoriteCount})` : '즐겨찾기'}
-                </span>
-                {activeView === 'favorites' && (
+                <span>감사 퀴즈</span>
+                {activeView === 'quiz' && (
                   <motion.span
                     layoutId="header-nav-underline"
                     transition={
@@ -988,8 +1209,12 @@ function MainApp() {
                 }}
                 viewMode={activeView}
                 favoriteIds={favoriteIds}
+                caseMemos={caseMemos}
+                isMemosSyncing={memosSyncing || (canSyncFavorites && !cloudMemosReady)}
                 onToggleFavorite={(id) => void handleToggleFavorite(id)}
                 onClearFavorites={() => void handleClearFavorites()}
+                onSaveCaseMemo={handleSaveCaseMemo}
+                onDeleteCaseMemo={handleDeleteCaseMemo}
                 onNavigateAdmin={() => {
                   setAdminTabRequest(null);
                   setActiveView('admin');

@@ -5,6 +5,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -19,6 +20,7 @@ import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { invalidatePublishedCasesCache } from './casesLocalCache';
 import { clampString } from './hwpxParser';
+import { normalizeCaseMemoContent } from './caseMemosStorage';
 import {
   createEmptyQuizStats,
   normalizeQuizStats,
@@ -37,6 +39,7 @@ import {
   type CaseStatus,
   type DraftAuditCase,
   type FileStatus,
+  type UserCaseMemoEntry,
 } from '../types/audit';
 
 function createSafeId(prefix: string): string {
@@ -948,6 +951,155 @@ export async function clearUserQuizStats(uid: string): Promise<void> {
     await deleteDoc(doc(db, 'userQuizStats', uid));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function getUserCaseMemoDocId(uid: string, caseId: string): string {
+  return `${uid}_${caseId}`;
+}
+
+export function subscribeUserCaseMemos(
+  uid: string,
+  onData: (memos: Record<string, UserCaseMemoEntry>) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
+  const path = 'userCaseMemos';
+  const q = query(collection(db, path), where('userId', '==', uid), limit(500));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const next: Record<string, UserCaseMemoEntry> = {};
+      for (const d of snapshot.docs) {
+        const raw = d.data() as {
+          caseId?: unknown;
+          content?: unknown;
+          updatedAt?: { toMillis?: () => number } | null;
+        };
+        const caseId = typeof raw.caseId === 'string' ? raw.caseId.trim() : '';
+        const content = normalizeCaseMemoContent(raw.content);
+        if (!caseId || !content) continue;
+        next[caseId] = {
+          content,
+          updatedAtMs: raw.updatedAt?.toMillis?.() || 0,
+        };
+      }
+      onData(next);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        onError(wrapped as Error);
+      }
+    }
+  );
+}
+
+export async function saveUserCaseMemo(
+  uid: string,
+  caseId: string,
+  rawContent: string,
+  docExists: boolean
+): Promise<void> {
+  const cleanContent = normalizeCaseMemoContent(rawContent);
+  if (!cleanContent) {
+    if (docExists) {
+      await deleteUserCaseMemo(uid, caseId);
+    }
+    return;
+  }
+
+  const docId = getUserCaseMemoDocId(uid, caseId);
+  const path = `userCaseMemos/${docId}`;
+  const docRef = doc(db, 'userCaseMemos', docId);
+
+  try {
+    if (docExists) {
+      try {
+        await updateDoc(docRef, {
+          content: cleanContent,
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch (err) {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code || '')
+            : '';
+        if (code !== 'not-found') {
+          throw err;
+        }
+      }
+    }
+
+    await setDoc(docRef, {
+      userId: uid,
+      caseId,
+      content: cleanContent,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteUserCaseMemo(uid: string, caseId: string): Promise<void> {
+  const docId = getUserCaseMemoDocId(uid, caseId);
+  const path = `userCaseMemos/${docId}`;
+  try {
+    await deleteDoc(doc(db, 'userCaseMemos', docId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function mergeUserCaseMemos(
+  uid: string,
+  entries: Array<{ caseId: string; content: string; docExists: boolean }>
+): Promise<void> {
+  const validEntries = entries
+    .map((entry) => ({
+      caseId: entry.caseId,
+      content: normalizeCaseMemoContent(entry.content),
+      docExists: entry.docExists,
+    }))
+    .filter(
+      (entry) =>
+        entry.content.length > 0 &&
+        /^[a-zA-Z0-9_-]{1,128}$/.test(entry.caseId) &&
+        `${uid}_${entry.caseId}`.length <= 128
+    );
+
+  if (validEntries.length === 0) return;
+
+  const chunkSize = 400;
+  for (let i = 0; i < validEntries.length; i += chunkSize) {
+    const chunk = validEntries.slice(i, i + chunkSize);
+    const batch = writeBatch(db);
+    for (const entry of chunk) {
+      const docId = getUserCaseMemoDocId(uid, entry.caseId);
+      const docRef = doc(db, 'userCaseMemos', docId);
+      if (entry.docExists) {
+        batch.update(docRef, {
+          content: entry.content,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(docRef, {
+          userId: uid,
+          caseId: entry.caseId,
+          content: entry.content,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'userCaseMemos');
+    }
   }
 }
 

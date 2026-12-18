@@ -194,6 +194,18 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidUserCaseMemo(data) {
+      return data.keys().hasAll(['userId', 'caseId', 'content', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'caseId', 'content', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && isValidId(data.caseId)
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules
 
     // Uploaded HWPX Audit Result Files (Admin-managed)
@@ -323,6 +335,40 @@ service cloud.firestore {
       allow delete: if isVerifiedUser()
         && isValidId(userId)
         && request.auth.uid == userId;
+    }
+
+    // User-Scoped Private Work Memos per Audit Case (Personal Cross-Device Sync)
+    match /userCaseMemos/{memoId} {
+      allow get: if isVerifiedUser()
+        && isValidId(memoId)
+        && existing().userId == request.auth.uid;
+      allow list: if isVerifiedUser()
+        && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(memoId)
+        && isValidUserCaseMemo(incoming())
+        && incoming().userId == request.auth.uid
+        && memoId == incoming().userId + '_' + incoming().caseId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/auditCases/$(incoming().caseId))
+        && (
+          get(/databases/$(database)/documents/auditCases/$(incoming().caseId)).data.status == 'published'
+          || isAdmin()
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(memoId)
+        && isValidUserCaseMemo(incoming())
+        && incoming().userId == request.auth.uid
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(memoId)
+        && existing().userId == request.auth.uid;
     }
   }
 }

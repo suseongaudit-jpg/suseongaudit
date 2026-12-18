@@ -1,14 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  Check,
   ChevronDown,
   ChevronUp,
   Loader2,
+  NotebookPen,
+  Pencil,
   Sparkles,
   Star,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { AuditCaseRecord } from '../types/audit';
+import { MAX_CASE_MEMO_LENGTH, normalizeCaseMemoContent } from '../lib/caseMemosStorage';
 import { HighlightedText } from './HighlightedText';
 import { RichAuditContent } from './RichAuditContent';
 
@@ -21,12 +26,17 @@ interface AuditCaseCardProps {
   isSummaryLoading: boolean;
   summaryError?: string;
   isSummaryVisible: boolean;
+  memoText?: string;
+  memoUpdatedAtMs?: number;
+  isMemoCloudSynced?: boolean;
   onToggleFavorite: (id: string) => void;
   onToggleCollapse: (id: string) => void;
   onToggleAiSummary: (record: AuditCaseRecord) => void;
   onRetryAiSummary: (record: AuditCaseRecord) => void;
   onCloseAiSummary: (id: string) => void;
   onKeywordClick: (kw: string) => void;
+  onSaveMemo?: (id: string, content: string) => Promise<void>;
+  onDeleteMemo?: (id: string) => Promise<void>;
 }
 
 const StreamedSummaryText: React.FC<{
@@ -83,6 +93,15 @@ const StreamedSummaryText: React.FC<{
   );
 });
 
+function formatMemoDate(ms: number): string {
+  if (!ms || !Number.isFinite(ms)) return '';
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}.${m}.${day}`;
+}
+
 const AuditCaseCardInner: React.FC<AuditCaseCardProps> = ({
   record,
   searchTerms,
@@ -92,12 +111,17 @@ const AuditCaseCardInner: React.FC<AuditCaseCardProps> = ({
   isSummaryLoading,
   summaryError,
   isSummaryVisible,
+  memoText = '',
+  memoUpdatedAtMs = 0,
+  isMemoCloudSynced = false,
   onToggleFavorite,
   onToggleCollapse,
   onToggleAiSummary,
   onRetryAiSummary,
   onCloseAiSummary,
   onKeywordClick,
+  onSaveMemo,
+  onDeleteMemo,
 }) => {
   const hasSubItems = record.subItems && record.subItems.length > 0;
   const hasFootnotes = record.footnotes && record.footnotes.length > 0;
@@ -106,6 +130,122 @@ const AuditCaseCardInner: React.FC<AuditCaseCardProps> = ({
 
   const [isSummaryHovered, setIsSummaryHovered] = useState(false);
   const [favBurstCount, setFavBurstCount] = useState(0);
+
+  const normalizedMemo = normalizeCaseMemoContent(memoText);
+  const hasMemo = normalizedMemo.length > 0;
+  const [isEditingMemo, setIsEditingMemo] = useState(false);
+  const [isMemoDismissed, setIsMemoDismissed] = useState(false);
+  const [memoDraft, setMemoDraft] = useState(normalizedMemo);
+  const [memoSaving, setMemoSaving] = useState(false);
+  const [memoError, setMemoError] = useState<string | null>(null);
+  const [confirmDeleteMemo, setConfirmDeleteMemo] = useState(false);
+  const memoTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (!isFavorite) {
+      setIsEditingMemo(false);
+      setConfirmDeleteMemo(false);
+      setMemoError(null);
+    }
+  }, [isFavorite]);
+
+  useEffect(() => {
+    if (!isEditingMemo) {
+      setMemoDraft(normalizedMemo);
+    }
+    if (normalizedMemo) {
+      setConfirmDeleteMemo(false);
+    }
+  }, [normalizedMemo, isEditingMemo]);
+
+  useEffect(() => {
+    if (isEditingMemo && isFavorite) {
+      const timer = window.setTimeout(() => {
+        memoTextareaRef.current?.focus();
+        const len = memoTextareaRef.current?.value.length || 0;
+        memoTextareaRef.current?.setSelectionRange(len, len);
+      }, 30);
+      return () => window.clearTimeout(timer);
+    }
+  }, [isEditingMemo, isFavorite]);
+
+  const isMemoPanelVisible =
+    isFavorite && (isEditingMemo || (hasMemo && !isMemoDismissed));
+
+  const handleHeaderMemoClick = () => {
+    setMemoError(null);
+    setConfirmDeleteMemo(false);
+    if (!hasMemo) {
+      if (isEditingMemo) {
+        setIsEditingMemo(false);
+        setMemoDraft('');
+      } else {
+        setMemoDraft('');
+        setIsMemoDismissed(false);
+        setIsEditingMemo(true);
+      }
+      return;
+    }
+
+    if (isMemoDismissed) {
+      setIsMemoDismissed(false);
+    } else if (isEditingMemo) {
+      setIsEditingMemo(false);
+      setMemoDraft(normalizedMemo);
+    } else {
+      setIsMemoDismissed(true);
+    }
+  };
+
+  const handleCommitMemo = async () => {
+    if (!onSaveMemo || memoSaving) return;
+    const trimmed = normalizeCaseMemoContent(memoDraft);
+    if (!trimmed && !hasMemo) {
+      setIsEditingMemo(false);
+      setMemoError(null);
+      return;
+    }
+    if (trimmed === normalizedMemo) {
+      setIsEditingMemo(false);
+      setMemoError(null);
+      return;
+    }
+
+    setMemoSaving(true);
+    setMemoError(null);
+    try {
+      await onSaveMemo(record.id, trimmed);
+      setIsEditingMemo(false);
+      setIsMemoDismissed(false);
+    } catch (err) {
+      setMemoError(
+        err instanceof Error ? err.message : '메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      );
+    } finally {
+      setMemoSaving(false);
+    }
+  };
+
+  const handleConfirmDeleteMemo = async () => {
+    if (!onDeleteMemo || memoSaving) return;
+    setMemoSaving(true);
+    setMemoError(null);
+    try {
+      await onDeleteMemo(record.id);
+      setConfirmDeleteMemo(false);
+      setIsEditingMemo(false);
+      setIsMemoDismissed(false);
+      setMemoDraft('');
+    } catch (err) {
+      setMemoError(
+        err instanceof Error ? err.message : '메모를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      );
+    } finally {
+      setMemoSaving(false);
+    }
+  };
+
+  const memoDateText = formatMemoDate(memoUpdatedAtMs);
 
   return (
     <article className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs hover:border-blue-900/40 transition-colors">
@@ -261,6 +401,28 @@ const AuditCaseCardInner: React.FC<AuditCaseCardProps> = ({
             )}
           </motion.button>
 
+          {isFavorite && onSaveMemo && (
+            <button
+              type="button"
+              onClick={handleHeaderMemoClick}
+              title={hasMemo ? (isMemoPanelVisible ? '개인 업무 메모 접기' : '개인 업무 메모 보기') : '즐겨찾기 사례에 개인 업무 메모 작성'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                hasMemo || isMemoPanelVisible
+                  ? 'bg-amber-300/20 border-amber-200/70 text-amber-100 hover:bg-amber-300/30'
+                  : 'bg-white/10 border-white/20 text-white hover:bg-white/20'
+              }`}
+            >
+              <NotebookPen className="w-3.5 h-3.5 text-amber-200" aria-hidden="true" />
+              <span>
+                {hasMemo
+                  ? '내 메모'
+                  : isEditingMemo
+                    ? '메모 닫기'
+                    : '내 메모'}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => onToggleCollapse(record.id)}
@@ -363,6 +525,185 @@ const AuditCaseCardInner: React.FC<AuditCaseCardProps> = ({
                 />
               )}
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Personal Work Memo Strip */}
+      <AnimatePresence initial={false}>
+        {isMemoPanelVisible && onSaveMemo && (
+          <motion.div
+            key="personal-memo-strip"
+            initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={{
+              height: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+              opacity: { duration: 0.2 },
+            }}
+            className="overflow-hidden"
+          >
+            <div
+              className={`px-6 sm:px-7 py-4 bg-amber-50/55 space-y-2.5 ${
+                !isCollapsed ? 'border-b border-amber-200/70' : ''
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+                    <NotebookPen className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                    <span>개인 업무 메모</span>
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300">
+                    ·
+                  </span>
+                  <span className="text-slate-500">
+                    {isMemoCloudSynced ? 'Google 계정 동기화' : '브라우저 임시 저장'}
+                  </span>
+                  {memoDateText && !isEditingMemo && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-300">
+                        ·
+                      </span>
+                      <span className="text-slate-500 tabular-nums">{memoDateText} 수정</span>
+                    </>
+                  )}
+                </div>
+
+                {!isEditingMemo && hasMemo && (
+                  <div className="flex items-center gap-1.5">
+                    {confirmDeleteMemo ? (
+                      <>
+                        <span className="text-xs text-red-700 font-medium mr-1">
+                          메모를 삭제할까요?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={memoSaving}
+                          onClick={() => void handleConfirmDeleteMemo()}
+                          className="px-2.5 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                        >
+                          {memoSaving ? '삭제 중...' : '삭제 확인'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={memoSaving}
+                          onClick={() => setConfirmDeleteMemo(false)}
+                          className="px-2.5 py-1 text-xs font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          취소
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMemoDraft(normalizedMemo);
+                            setMemoError(null);
+                            setIsEditingMemo(true);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" aria-hidden="true" />
+                          <span>수정</span>
+                        </button>
+                        {onDeleteMemo && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteMemo(true)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-600 bg-white border border-slate-200 hover:text-red-700 hover:border-red-200 hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" aria-hidden="true" />
+                            <span>삭제</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setIsMemoDismissed(true)}
+                          aria-label="메모 접기"
+                          className="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-amber-100/70 transition-colors cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {memoError && (
+                <p className="text-xs text-red-700 font-medium">{memoError}</p>
+              )}
+
+              {isEditingMemo ? (
+                <div className="space-y-2">
+                  <textarea
+                    ref={memoTextareaRef}
+                    value={memoDraft}
+                    maxLength={MAX_CASE_MEMO_LENGTH}
+                    rows={3}
+                    onChange={(e) => setMemoDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleCommitMemo();
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setIsEditingMemo(false);
+                        setMemoDraft(normalizedMemo);
+                        setMemoError(null);
+                      }
+                    }}
+                    placeholder="우리 부서·담당 업무 시 주의할 점이나 참고 기준을 메모해 두세요 (예: 용역 계약 기안 시 2인 견적 및 원가계산서 첨부 확인)"
+                    aria-label="사례별 개인 업무 메모 입력"
+                    className="w-full px-3.5 py-2.5 text-sm text-slate-900 bg-white border border-amber-200 rounded-lg placeholder:text-slate-400 focus:outline-none focus:border-blue-900 focus:ring-2 focus:ring-blue-900/10 resize-y leading-relaxed"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2 text-slate-500 tabular-nums">
+                      <span>
+                        {memoDraft.trim().length} / {MAX_CASE_MEMO_LENGTH.toLocaleString()}자
+                      </span>
+                      <span aria-hidden="true" className="text-slate-300">
+                        ·
+                      </span>
+                      <span>Ctrl+Enter로 바로 저장</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={memoSaving}
+                        onClick={() => {
+                          setIsEditingMemo(false);
+                          setMemoDraft(normalizedMemo);
+                          setMemoError(null);
+                        }}
+                        className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      >
+                        취소
+                      </button>
+                      <button
+                        type="button"
+                        disabled={memoSaving}
+                        onClick={() => void handleCommitMemo()}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-white bg-blue-900 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      >
+                        {memoSaving ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>{memoSaving ? '저장 중...' : '저장'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap break-words">
+                  <HighlightedText text={normalizedMemo} terms={searchTerms} />
+                </p>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

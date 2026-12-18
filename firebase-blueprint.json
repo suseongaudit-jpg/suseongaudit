@@ -339,6 +339,44 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "UserCaseMemo": {
+      "title": "UserCaseMemo",
+      "description": "User-scoped private work memo attached to an audit case, synchronized across devices via Google sign-in.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this memo.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "caseId": {
+          "type": "string",
+          "description": "Referenced AuditCase document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "content": {
+          "type": "string",
+          "description": "Personal work memo content for this audit case.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the memo was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the memo was last updated."
+        }
+      },
+      "required": ["userId", "caseId", "content", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -371,6 +409,12 @@
         "$ref": "#/entities/UserQuizStats"
       },
       "description": "Single-document-per-user quiz progress and badge milestone record synchronized across devices via Google sign-in."
+    },
+    "/userCaseMemos/{memoId}": {
+      "schema": {
+        "$ref": "#/entities/UserCaseMemo"
+      },
+      "description": "User-owned private work memos per audit case synchronized across devices via Google sign-in."
     }
   }
 }

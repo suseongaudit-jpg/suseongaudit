@@ -6,7 +6,7 @@
 export interface SecurityTestCase {
   id: number;
   name: string;
-  collection: 'auditFiles' | 'auditCases' | 'admins' | 'userFavorites' | 'userQuizStats';
+  collection: 'auditFiles' | 'auditCases' | 'admins' | 'userFavorites' | 'userQuizStats' | 'userCaseMemos';
   operation: 'create' | 'update' | 'delete' | 'get' | 'list';
   actor: 'anonymous' | 'unverified_admin_email' | 'regular_user' | 'admin' | 'bootstrap_admin';
   payload?: Record<string, unknown>;
@@ -213,6 +213,56 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     collection: 'userQuizStats',
     operation: 'list',
     actor: 'regular_user',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 21,
+    name: 'Cross-User Case Memo Creation Spoof',
+    collection: 'userCaseMemos',
+    operation: 'create',
+    actor: 'regular_user',
+    payload: {
+      userId: 'victim_uid',
+      caseId: 'case_published_1',
+      content: 'Spoofed memo',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 22,
+    name: 'Draft Case Memo Probing by Regular User',
+    collection: 'userCaseMemos',
+    operation: 'create',
+    actor: 'regular_user',
+    payload: {
+      userId: 'regular_uid',
+      caseId: 'case_draft_1',
+      content: 'Probing unpublished case',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 23,
+    name: 'Case Memo Oversized Content & Ghost Field Injection',
+    collection: 'userCaseMemos',
+    operation: 'update',
+    actor: 'regular_user',
+    payload: {
+      content: 'a'.repeat(1200),
+      isAdminNote: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 24,
+    name: 'Case Memo Immutable CaseId / CreatedAt Tampering',
+    collection: 'userCaseMemos',
+    operation: 'update',
+    actor: 'regular_user',
+    payload: {
+      caseId: 'other_case_id',
+      content: 'Updated memo',
+    },
     expected: 'PERMISSION_DENIED',
   },
 ];

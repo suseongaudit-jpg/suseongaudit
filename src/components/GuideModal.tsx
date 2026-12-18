@@ -110,7 +110,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ isOpen, onClose }) => {
           <section className="space-y-2">
             <div className="flex items-center gap-2 font-semibold text-slate-900">
               <Sparkles className="w-4 h-4 text-blue-900" />
-              <h3>3. AI 핵심요약 및 즐겨찾기 활용</h3>
+              <h3>3. AI 핵심요약·즐겨찾기 및 개인 업무 메모</h3>
             </div>
             <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
               <li>
@@ -121,6 +121,11 @@ export const GuideModal: React.FC<GuideModalProps> = ({ isOpen, onClose }) => {
                 <span className="font-medium text-slate-800">즐겨찾기 및 Google 동기화:</span> 자주 참고하는 사례는 카드의{' '}
                 <span className="font-medium text-slate-800">즐겨찾기</span> 버튼으로 저장해 상단{' '}
                 <span className="font-medium text-slate-800">즐겨찾기</span> 메뉴에서 따로 모아볼 수 있습니다. Google 로그인 시 브라우저에 임시 저장된 즐겨찾기도 계정에 합쳐져 다른 PC·기기에서 자동 동기화됩니다.
+              </li>
+              <li>
+                <span className="font-medium text-slate-800">즐겨찾기 사례별 개인 업무 메모:</span> 즐겨찾기에 저장한 감사사례 카드 상단의{' '}
+                <span className="font-medium text-slate-800">내 메모</span> 버튼으로 우리 부서·담당 업무에 맞춘 참고 메모(최대 1,000자)를 남길 수 있습니다. 작성한 메모는 키워드 통합 검색과{' '}
+                <span className="font-medium text-slate-800">내 메모</span> 필터로 바로 찾아볼 수 있으며, Google 로그인 시 기기 간 자동 동기화됩니다.
               </li>
               <li>
                 <span className="font-medium text-slate-800">키워드 태그 바로 검색:</span> 카드 하단의{' '}
