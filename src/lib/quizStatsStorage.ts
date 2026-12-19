@@ -258,9 +258,9 @@ export function getQuizBadges(stats: QuizStats): QuizBadgeDefinition[] {
     {
       id: 'steady_start',
       title: '성실한 첫걸음',
-      description: '감사 퀴즈 누적 30문항 이상 풀이',
-      unlocked: stats.totalAnswered >= 30,
-      progressText: `${Math.min(stats.totalAnswered, 30)}/30`,
+      description: '감사 퀴즈 누적 10문항 이상 풀이',
+      unlocked: stats.totalAnswered >= 10,
+      progressText: `${Math.min(stats.totalAnswered, 10)}/10`,
     },
     {
       id: 'streak_10',
@@ -291,11 +291,11 @@ export function getQuizBadges(stats: QuizStats): QuizBadgeDefinition[] {
       progressText: `${Math.min(stats.completedRounds, 30)}/30`,
     },
     {
-      id: 'correct_150',
-      title: '150문항 정복',
-      description: '누적 150문항 이상 정답 달성',
-      unlocked: stats.totalCorrect >= 150,
-      progressText: `${Math.min(stats.totalCorrect, 150)}/150`,
+      id: 'correct_100',
+      title: '100문항 정복',
+      description: '누적 100문항 이상 정답 달성',
+      unlocked: stats.totalCorrect >= 100,
+      progressText: `${Math.min(stats.totalCorrect, 100)}/100`,
     },
   ];
 }

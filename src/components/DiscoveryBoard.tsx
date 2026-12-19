@@ -225,6 +225,13 @@ export const DiscoveryBoard: React.FC<DiscoveryBoardProps> = ({
 
   return (
     <section aria-label="오늘의 감사 1분 카드" className="space-y-4">
+      {/* Quiet top guidance */}
+      <p className="text-center text-xs text-slate-500">
+        상단 검색창에 키워드를 입력하고{' '}
+        <strong className="font-medium text-slate-700">Enter</strong>를 누르거나, 분류·연도·사례별
+        필터를 선택해 전체 목록을 조회할 수 있습니다.
+      </p>
+
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
         {/* Card Top Bar */}
         <div className="px-6 py-4 bg-gradient-to-r from-[#0f1f45] via-[#173268] to-[#1e4489] text-white flex flex-wrap items-center justify-between gap-3">
@@ -430,13 +437,6 @@ export const DiscoveryBoard: React.FC<DiscoveryBoardProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Quiet bottom guidance */}
-      <p className="text-center text-xs text-slate-500">
-        상단 검색창에 키워드를 입력하고{' '}
-        <strong className="font-medium text-slate-700">Enter</strong>를 누르거나, 분류·연도·사례별
-        필터를 선택해 전체 목록을 조회할 수 있습니다.
-      </p>
     </section>
   );
 };

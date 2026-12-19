@@ -15,7 +15,6 @@ import {
   Play,
   RotateCcw,
   Scale,
-  Search,
   Settings2,
   Sparkles,
   Trash2,
@@ -72,7 +71,6 @@ interface QuizPortalProps {
   onResetQuizStats: () => void;
   onToggleFavorite: (caseId: string) => void;
   onSearchKeyword: (keyword: string) => void;
-  onNavigateSearch: () => void;
   onNavigateAdminQuiz: () => void;
 }
 
@@ -113,7 +111,6 @@ export const QuizPortal: React.FC<QuizPortalProps> = ({
   onResetQuizStats,
   onToggleFavorite,
   onSearchKeyword,
-  onNavigateSearch,
   onNavigateAdminQuiz,
 }) => {
   const prefersReducedMotion = useReducedMotion();
@@ -1060,14 +1057,6 @@ export const QuizPortal: React.FC<QuizPortalProps> = ({
                 >
                   <Settings2 className="w-4 h-4" />
                   <span>설정 변경</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onNavigateSearch}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Search className="w-4 h-4" />
-                  <span>사례 검색으로</span>
                 </button>
               </div>
             </section>

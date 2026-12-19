@@ -1183,7 +1183,6 @@ function MainApp() {
                     }));
                     setActiveView('search');
                   }}
-                  onNavigateSearch={() => setActiveView('search')}
                   onNavigateAdminQuiz={() => {
                     setAdminTabRequest((prev) => ({
                       tab: 'quizzes',
