@@ -25,6 +25,10 @@
           "type": "number",
           "description": "Audit year (e.g., 2025)."
         },
+        "fileOrder": {
+          "type": "number",
+          "description": "Optional integer sequence number (0..9999) controlling recency order; higher numbers represent more recent audit reports."
+        },
         "sectionCount": {
           "type": "number",
           "description": "Number of XML sections parsed from the HWPX archive."
@@ -100,6 +104,10 @@
         "auditYear": {
           "type": "number",
           "description": "Audit year."
+        },
+        "fileOrder": {
+          "type": "number",
+          "description": "Optional integer sequence number (0..9999) denormalized from parent AuditFile; higher numbers represent more recent audit reports."
         },
         "category": {
           "type": "string",

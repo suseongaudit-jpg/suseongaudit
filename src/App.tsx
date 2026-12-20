@@ -12,6 +12,7 @@ import {
   checkIsAdmin,
   clearUserFavorites,
   clearUserQuizStats,
+  compareByFileRecency,
   deleteUserCaseMemo,
   fetchAdminsListOnce,
   fetchAllAuditCasesAdminOnce,
@@ -320,7 +321,8 @@ function MainApp() {
       const derivedPublished = adminCasesRef.current
         .filter((c) => c.status === 'published')
         .sort((a, b) => {
-          if (b.auditYear !== a.auditYear) return b.auditYear - a.auditYear;
+          const recencyDiff = compareByFileRecency(a, b);
+          if (recencyDiff !== 0) return recencyDiff;
           const aTime = a.createdAt?.toMillis?.() || 0;
           const bTime = b.createdAt?.toMillis?.() || 0;
           return bTime - aTime;

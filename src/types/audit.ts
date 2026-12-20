@@ -58,6 +58,7 @@ export interface AuditFileRecord {
   fileSize: number;
   documentTitle: string;
   auditYear: number;
+  fileOrder?: number;
   sectionCount: number;
   caseCount: number;
   rawTextLength: number;
@@ -73,6 +74,7 @@ export interface AuditCaseRecord {
   caseNumber: string;
   title: string;
   auditYear: number;
+  fileOrder?: number;
   category: AuditCategory;
   legalBasis: string;
   findingDetails: string;

@@ -42,7 +42,7 @@ service cloud.firestore {
         'sectionCount', 'caseCount', 'rawTextLength', 'status',
         'uploadedBy', 'createdAt'
       ]) && data.keys().hasOnly([
-        'fileName', 'fileSize', 'documentTitle', 'auditYear',
+        'fileName', 'fileSize', 'documentTitle', 'auditYear', 'fileOrder',
         'sectionCount', 'caseCount', 'rawTextLength', 'status',
         'uploadedBy', 'createdAt'
       ])
@@ -50,6 +50,7 @@ service cloud.firestore {
       && data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 104857600
       && data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 300
       && data.auditYear is number && data.auditYear >= 2000 && data.auditYear <= 2100
+      && (!('fileOrder' in data) || (data.fileOrder is int && data.fileOrder >= 0 && data.fileOrder <= 9999))
       && data.sectionCount is number && data.sectionCount >= 0 && data.sectionCount <= 1000
       && data.caseCount is number && data.caseCount >= 0 && data.caseCount <= 5000
       && data.rawTextLength is number && data.rawTextLength >= 0 && data.rawTextLength <= 10000000
@@ -110,7 +111,7 @@ service cloud.firestore {
         'footnotes', 'keywords', 'searchText', 'status',
         'createdBy', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'fileId', 'fileName', 'caseNumber', 'title', 'auditYear',
+        'fileId', 'fileName', 'caseNumber', 'title', 'auditYear', 'fileOrder',
         'category', 'legalBasis', 'findingDetails', 'subItems',
         'footnotes', 'keywords', 'searchText', 'aiSummary', 'quiz', 'status',
         'createdBy', 'createdAt', 'updatedAt'
@@ -120,6 +121,7 @@ service cloud.firestore {
       && data.caseNumber is string && data.caseNumber.size() <= 80
       && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
       && data.auditYear is number && data.auditYear >= 2000 && data.auditYear <= 2100
+      && (!('fileOrder' in data) || (data.fileOrder is int && data.fileOrder >= 0 && data.fileOrder <= 9999))
       && data.category in ['운영', '채용', '복무', '계약', '회계·지출', '주민등록', '사회복지', '물품', '기타']
       && data.legalBasis is string && data.legalBasis.size() <= 15000
       && data.findingDetails is string && data.findingDetails.size() <= 30000
@@ -224,7 +226,7 @@ service cloud.firestore {
         && incoming().uploadedBy == existing().uploadedBy
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'documentTitle', 'auditYear', 'caseCount', 'status'
+          'documentTitle', 'auditYear', 'fileOrder', 'caseCount', 'status'
         ])
         && isAdmin()
         && (existing().status != 'archived' || isAdmin());
@@ -252,7 +254,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'caseNumber', 'title', 'auditYear', 'category',
+          'caseNumber', 'title', 'auditYear', 'fileOrder', 'category',
           'legalBasis', 'findingDetails', 'subItems', 'footnotes',
           'keywords', 'searchText', 'aiSummary', 'quiz', 'status', 'updatedAt'
         ])

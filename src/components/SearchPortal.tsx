@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { AUDIT_CATEGORIES, type AuditCaseRecord, type UserCaseMemoEntry } from '../types/audit';
+import { compareByFileRecency, sanitizeFileOrder } from '../lib/auditService';
 import { buildSearchText } from '../lib/hwpxParser';
 import { fetchAiSummaryForCase, getCachedAiSummary } from '../lib/aiSummaryClient';
 import { AuditCaseCard } from './AuditCaseCard';
@@ -70,6 +71,7 @@ interface IndexedAuditCase {
   memoLower: string;
   memoCompact: string;
   hasMemo: boolean;
+  fileOrder: number;
   serialNumber: number;
   createdAtMs: number;
 }
@@ -285,6 +287,7 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
         memoLower,
         memoCompact: memoLower.replace(/\s+/g, ''),
         hasMemo: memoContent.length > 0,
+        fileOrder: sanitizeFileOrder(item.fileOrder),
         serialNumber: Number(item.caseNumber.match(/\d+/)?.[0] || 0),
         createdAtMs: item.createdAt?.toMillis?.() || 0,
       };
@@ -332,18 +335,26 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
         ? indexedBaseCases
         : indexedBaseCases.filter((e) => String(e.item.auditYear) === selectedYear);
 
-    const reportYearMap = new Map<string, number>();
+    const reportMetaMap = new Map<string, { fileOrder: number; auditYear: number }>();
     for (const entry of yearFiltered) {
       const label = entry.reportName;
-      const prevYear = reportYearMap.get(label) ?? 0;
-      if (entry.item.auditYear > prevYear) {
-        reportYearMap.set(label, entry.item.auditYear);
+      const prev = reportMetaMap.get(label);
+      if (
+        !prev ||
+        entry.fileOrder > prev.fileOrder ||
+        (entry.fileOrder === prev.fileOrder && entry.item.auditYear > prev.auditYear)
+      ) {
+        reportMetaMap.set(label, {
+          fileOrder: entry.fileOrder,
+          auditYear: entry.item.auditYear,
+        });
       }
     }
 
-    return Array.from(reportYearMap.entries())
+    return Array.from(reportMetaMap.entries())
       .sort((a, b) => {
-        if (b[1] !== a[1]) return b[1] - a[1];
+        const recencyDiff = compareByFileRecency(a[1], b[1]);
+        if (recencyDiff !== 0) return recencyDiff;
         return a[0].localeCompare(b[0], 'ko');
       })
       .map(([name]) => name);
@@ -468,15 +479,19 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
         if (normalizedSearchTerms.length > 0 && b.titleMatchCount !== a.titleMatchCount) {
           return b.titleMatchCount - a.titleMatchCount;
         }
-        if (b.entry.item.auditYear !== a.entry.item.auditYear) {
-          return b.entry.item.auditYear - a.entry.item.auditYear;
-        }
+        const recencyDiff = compareByFileRecency(
+          { fileOrder: a.entry.fileOrder, auditYear: a.entry.item.auditYear },
+          { fileOrder: b.entry.fileOrder, auditYear: b.entry.item.auditYear }
+        );
+        if (recencyDiff !== 0) return recencyDiff;
         const titleCompare = a.entry.item.title.localeCompare(b.entry.item.title, 'ko');
         if (titleCompare !== 0) return titleCompare;
       }
-      if (b.entry.item.auditYear !== a.entry.item.auditYear) {
-        return b.entry.item.auditYear - a.entry.item.auditYear;
-      }
+      const recencyDiff = compareByFileRecency(
+        { fileOrder: a.entry.fileOrder, auditYear: a.entry.item.auditYear },
+        { fileOrder: b.entry.fileOrder, auditYear: b.entry.item.auditYear }
+      );
+      if (recencyDiff !== 0) return recencyDiff;
       if (
         a.entry.serialNumber &&
         b.entry.serialNumber &&

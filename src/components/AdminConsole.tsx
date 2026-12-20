@@ -756,6 +756,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
       const created = await addManualAuditCase({
         fileId: parentFile.id,
         fileName: parentFile.fileName,
+        fileOrder: parentFile.fileOrder ?? 0,
         draft: manualDraft,
         uid: user.uid,
       });
@@ -1644,6 +1645,14 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({
               prev.map((f) => (f.id === updatedFile.id ? updatedFile : f))
             )
           }
+          onFileOrderUpdated={(fileId, fileOrder) => {
+            onFilesChange((prev) =>
+              prev.map((f) => (f.id === fileId ? { ...f, fileOrder } : f))
+            );
+            onCasesChange((prev) =>
+              prev.map((item) => (item.fileId === fileId ? { ...item, fileOrder } : item))
+            );
+          }}
           onFileDeleted={(fileId, deletedCaseIds) => {
             const deletedSet = new Set(deletedCaseIds);
             onFilesChange((prev) => prev.filter((f) => f.id !== fileId));

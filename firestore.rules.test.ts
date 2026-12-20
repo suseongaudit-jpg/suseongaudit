@@ -265,4 +265,26 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    id: 25,
+    name: 'Non-Admin File Order Tampering',
+    collection: 'auditFiles',
+    operation: 'update',
+    actor: 'regular_user',
+    payload: {
+      fileOrder: 99,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 26,
+    name: 'AuditFile Out-of-Range File Order Update',
+    collection: 'auditFiles',
+    operation: 'update',
+    actor: 'admin',
+    payload: {
+      fileOrder: 10000,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

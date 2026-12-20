@@ -71,6 +71,23 @@ function sanitizeCategory(cat: string): AuditCategory {
     : '기타';
 }
 
+export function sanitizeFileOrder(raw: unknown): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return 0;
+  return Math.min(9999, Math.max(0, Math.round(num)));
+}
+
+export function compareByFileRecency(
+  a: { fileOrder?: number; auditYear: number },
+  b: { fileOrder?: number; auditYear: number }
+): number {
+  const orderA = sanitizeFileOrder(a.fileOrder);
+  const orderB = sanitizeFileOrder(b.fileOrder);
+  if (orderB !== orderA) return orderB - orderA;
+  if (b.auditYear !== a.auditYear) return b.auditYear - a.auditYear;
+  return 0;
+}
+
 function sanitizeSubItems(items: AuditSubItem[]): AuditSubItem[] {
   return (items || []).slice(0, 20).map((item) => ({
     subtitle: clampString(item.subtitle || '', 300),
@@ -151,6 +168,7 @@ function mapDocToAuditCase(
     caseNumber: raw.caseNumber || '',
     title: raw.title || '',
     auditYear: raw.auditYear || new Date().getFullYear(),
+    fileOrder: sanitizeFileOrder(raw.fileOrder),
     category: sanitizeCategory(raw.category || '기타'),
     legalBasis: raw.legalBasis || '',
     findingDetails: raw.findingDetails || '',
@@ -176,7 +194,8 @@ export async function fetchPublishedAuditCasesOnce(): Promise<AuditCaseRecord[]>
       mapDocToAuditCase(d.id, d.data() as Partial<AuditCaseRecord>)
     );
     items.sort((a, b) => {
-      if (b.auditYear !== a.auditYear) return b.auditYear - a.auditYear;
+      const recencyDiff = compareByFileRecency(a, b);
+      if (recencyDiff !== 0) return recencyDiff;
       const aTime = a.createdAt?.toMillis?.() || 0;
       const bTime = b.createdAt?.toMillis?.() || 0;
       return bTime - aTime;
@@ -209,11 +228,17 @@ export async function fetchAuditFilesAdminOnce(): Promise<AuditFileRecord[]> {
   const path = 'auditFiles';
   try {
     const snapshot = await getDocs(collection(db, path));
-    const items: AuditFileRecord[] = snapshot.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<AuditFileRecord, 'id'>),
-    }));
+    const items: AuditFileRecord[] = snapshot.docs.map((d) => {
+      const data = d.data() as Omit<AuditFileRecord, 'id'>;
+      return {
+        id: d.id,
+        ...data,
+        fileOrder: sanitizeFileOrder(data.fileOrder),
+      };
+    });
     items.sort((a, b) => {
+      const recencyDiff = compareByFileRecency(a, b);
+      if (recencyDiff !== 0) return recencyDiff;
       const aTime = a.createdAt?.toMillis?.() || 0;
       const bTime = b.createdAt?.toMillis?.() || 0;
       return bTime - aTime;
@@ -273,6 +298,7 @@ export async function publishHwpxBatch(params: {
     fileSize: cleanFileSize,
     documentTitle: cleanDocTitle,
     auditYear: year,
+    fileOrder: 0,
     sectionCount: cleanSectionCount,
     caseCount: cleanCaseCount,
     rawTextLength: cleanRawTextLength,
@@ -287,6 +313,7 @@ export async function publishHwpxBatch(params: {
     fileSize: cleanFileSize,
     documentTitle: cleanDocTitle,
     auditYear: year,
+    fileOrder: 0,
     sectionCount: cleanSectionCount,
     caseCount: cleanCaseCount,
     rawTextLength: cleanRawTextLength,
@@ -316,6 +343,7 @@ export async function publishHwpxBatch(params: {
       caseNumber,
       title,
       auditYear: caseYear,
+      fileOrder: 0,
       category,
       legalBasis,
       findingDetails,
@@ -337,6 +365,7 @@ export async function publishHwpxBatch(params: {
       caseNumber,
       title,
       auditYear: caseYear,
+      fileOrder: 0,
       category,
       legalBasis,
       findingDetails,
@@ -395,6 +424,7 @@ export async function publishHwpxBatch(params: {
 export async function addManualAuditCase(params: {
   fileId: string;
   fileName: string;
+  fileOrder?: number;
   draft: DraftAuditCase;
   uid: string;
 }): Promise<AuditCaseRecord> {
@@ -402,6 +432,7 @@ export async function addManualAuditCase(params: {
   const caseId = createSafeId('case');
   const path = `auditCases/${caseId}`;
   const year = Math.min(2100, Math.max(2000, Math.round(params.draft.auditYear || new Date().getFullYear())));
+  const fileOrder = sanitizeFileOrder(params.fileOrder);
   const category = sanitizeCategory(params.draft.category);
   const keywords = sanitizeKeywords(params.draft.keywords);
   const title = clampString(params.draft.title || '신규 감사사례', 300);
@@ -420,6 +451,7 @@ export async function addManualAuditCase(params: {
       caseNumber,
       title,
       auditYear: year,
+      fileOrder,
       category,
       legalBasis,
       findingDetails,
@@ -441,6 +473,7 @@ export async function addManualAuditCase(params: {
       caseNumber,
       title,
       auditYear: year,
+      fileOrder,
       category,
       legalBasis,
       findingDetails,
@@ -648,6 +681,7 @@ export async function updateAuditFileMeta(
   updates: {
     documentTitle?: string;
     auditYear?: number;
+    fileOrder?: number;
     caseCount?: number;
     status?: FileStatus;
   }
@@ -659,6 +693,9 @@ export async function updateAuditFileMeta(
   }
   if (updates.auditYear !== undefined) {
     payload.auditYear = Math.min(2100, Math.max(2000, Math.round(updates.auditYear)));
+  }
+  if (updates.fileOrder !== undefined) {
+    payload.fileOrder = sanitizeFileOrder(updates.fileOrder);
   }
   if (updates.caseCount !== undefined) {
     payload.caseCount = Math.min(5000, Math.max(0, Math.round(updates.caseCount)));
@@ -672,6 +709,51 @@ export async function updateAuditFileMeta(
     invalidatePublishedCasesCache();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateAuditFileOrder(
+  fileId: string,
+  linkedCaseIds: string[],
+  rawOrder: number
+): Promise<number> {
+  const cleanOrder = sanitizeFileOrder(rawOrder);
+  const uniqueCaseIds = Array.from(new Set(linkedCaseIds)).filter((id) => id.length > 0);
+  const firstBatchCaseLimit = 399;
+  const chunkSize = 400;
+  let updatedAny = false;
+
+  try {
+    if (uniqueCaseIds.length === 0) {
+      await updateDoc(doc(db, 'auditFiles', fileId), { fileOrder: cleanOrder });
+    } else {
+      let offset = 0;
+      while (offset < uniqueCaseIds.length) {
+        const isFirst = offset === 0;
+        const limitCount = isFirst ? firstBatchCaseLimit : chunkSize;
+        const chunk = uniqueCaseIds.slice(offset, offset + limitCount);
+        const batch = writeBatch(db);
+        if (isFirst) {
+          batch.update(doc(db, 'auditFiles', fileId), { fileOrder: cleanOrder });
+        }
+        for (const cid of chunk) {
+          batch.update(doc(db, 'auditCases', cid), {
+            fileOrder: cleanOrder,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        updatedAny = true;
+        offset += chunk.length;
+      }
+    }
+    invalidatePublishedCasesCache();
+    return cleanOrder;
+  } catch (error) {
+    if (updatedAny) {
+      invalidatePublishedCasesCache();
+    }
+    handleFirestoreError(error, OperationType.UPDATE, `auditFiles/${fileId}`);
   }
 }
 
