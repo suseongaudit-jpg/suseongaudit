@@ -22,6 +22,7 @@ import { fetchAiSummaryForCase, getCachedAiSummary } from '../lib/aiSummaryClien
 import { AuditCaseCard } from './AuditCaseCard';
 import { ConfirmModal } from './ConfirmModal';
 import { DiscoveryBoard, pickNextRandomCase } from './DiscoveryBoard';
+import { ReportFilterDropdown } from './ReportFilterDropdown';
 
 const ITEMS_PER_PAGE = 10;
 const HERO_TITLE_WORDS = ['수성구', '감사', '사례', '검색', '웹앱'] as const;
@@ -964,19 +965,11 @@ export const SearchPortal: React.FC<SearchPortalProps> = ({
                 ))}
               </select>
 
-              <select
+              <ReportFilterDropdown
                 value={selectedReport}
-                onChange={(e) => setSelectedReport(e.target.value)}
-                aria-label="감사 사례별 필터"
-                className="px-3 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:border-blue-900 max-w-[260px] sm:max-w-[320px] truncate"
-              >
-                <option value="전체">감사 사례별 (전체)</option>
-                {availableReports.map((reportName) => (
-                  <option key={reportName} value={reportName}>
-                    {reportName}
-                  </option>
-                ))}
-              </select>
+                reports={availableReports}
+                onChange={setSelectedReport}
+              />
 
               <select
                 value={sortBy}

@@ -1074,7 +1074,7 @@ function MainApp() {
               onClick={handleHeaderAuthClick}
               className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
                 user
-                  ? 'auth-logged-in-aura text-slate-800 bg-white hover:bg-blue-50/70 border border-blue-200/90'
+                  ? 'auth-logged-in-border text-slate-800'
                   : 'text-white bg-blue-900 hover:bg-blue-800'
               }`}
             >

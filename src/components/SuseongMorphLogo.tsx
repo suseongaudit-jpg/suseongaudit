@@ -94,7 +94,7 @@ const LOGO_PARTS: LogoPartSpec[] = [
 
 export const SuseongMorphLogo: React.FC = () => {
   return (
-    <span className="relative block h-7 w-[116px] sm:h-[34px] sm:w-[141px] md:h-[38px] md:w-[158px] lg:h-11 lg:w-[183px] select-none">
+    <span className="relative block h-[26px] w-[108px] sm:h-[31px] sm:w-[129px] md:h-[34px] md:w-[141px] lg:h-[40px] lg:w-[166px] select-none">
       {/* Morphing SVG stage: glides & resizes each exact brand glyph from Slogan 1 to Slogan 2 */}
       <svg
         viewBox="0 0 216 52"
