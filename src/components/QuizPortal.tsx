@@ -38,6 +38,59 @@ type QuizPhase = 'lobby' | 'playing' | 'result';
 
 const COUNT_OPTIONS = [1, 3, 5, 10] as const;
 
+const TRANSITION_CLAUSE_RE =
+  /(,\s+|;\s+)(?=(?:다만|또한|그러나|따라서|한편|아울러|이 경우)(?:[\s,]))/g;
+
+function splitQuestionIntoSentences(rawText: string): string[] {
+  const normalized = rawText.replace(/\r\n?/g, '\n').trim();
+  if (!normalized) return [];
+
+  const result: string[] = [];
+  const paragraphs = normalized.split(/\n+/);
+
+  for (const paragraph of paragraphs) {
+    const trimmedParagraph = paragraph.trim();
+    if (!trimmedParagraph) continue;
+
+    // Split on sentence-ending punctuation following Korean text or closing brackets/quotes
+    // (avoids splitting dates like "2024. 5. 1." or decimal numbers like "1.5").
+    const sentenceParts = trimmedParagraph
+      .split(/(?<=[가-힣)"'”’\]][.?!])\s+/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    for (const part of sentenceParts) {
+      if (part.length < 28) {
+        result.push(part);
+        continue;
+      }
+
+      // Split long single sentences before major Korean connective clauses after comma/semicolon.
+      let lastIndex = 0;
+      let match: RegExpExecArray | null;
+      TRANSITION_CLAUSE_RE.lastIndex = 0;
+
+      while ((match = TRANSITION_CLAUSE_RE.exec(part)) !== null) {
+        const boundaryEnd = match.index + match[1].length;
+        const candidate = part.slice(lastIndex, boundaryEnd).trim();
+        const remaining = part.slice(boundaryEnd).trim();
+
+        if (candidate.length >= 18 && remaining.length >= 12) {
+          result.push(candidate);
+          lastIndex = boundaryEnd;
+        }
+      }
+
+      const tail = part.slice(lastIndex).trim();
+      if (tail) {
+        result.push(tail);
+      }
+    }
+  }
+
+  return result;
+}
+
 interface PlayableQuizItem {
   id: string;
   category: AuditCategory;
@@ -817,12 +870,20 @@ export const QuizPortal: React.FC<QuizPortalProps> = ({
                 </div>
 
                 {/* Question Prompt */}
-                <h2 className="text-lg sm:text-[21px] font-semibold text-slate-900 leading-relaxed break-keep">
-                  <span className="text-blue-900 font-bold mr-2 tabular-nums">
+                <div className="rounded-r-xl rounded-l-sm border border-slate-200/80 border-l-4 border-l-blue-900 bg-slate-50/70 px-5 py-4 sm:px-6 sm:py-5">
+                  <div className="text-sm font-bold tracking-wide text-blue-900 tabular-nums mb-2">
                     Q{currentIndex + 1}.
-                  </span>
-                  {currentItem.question}
-                </h2>
+                  </div>
+                  <h2 className="max-w-[68ch] text-[17px] sm:text-[19px] font-medium text-slate-900 leading-[1.82] tracking-[-0.01em] break-keep space-y-2.5">
+                    {splitQuestionIntoSentences(currentItem.question).map(
+                      (sentence, idx) => (
+                        <span key={idx} className="block">
+                          {sentence}
+                        </span>
+                      )
+                    )}
+                  </h2>
+                </div>
 
                 {/* OX Answer Options */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">

@@ -56,7 +56,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ isOpen, onClose }) => {
           <section className="space-y-2">
             <div className="flex items-center gap-2 font-semibold text-slate-900">
               <Search className="w-4 h-4 text-blue-900" />
-              <h3>1. 키워드 통합 검색</h3>
+              <h3><mark className="audit-highlight">1. 키워드 통합 검색</mark></h3>
             </div>
             <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
               <li>
@@ -84,7 +84,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ isOpen, onClose }) => {
           <section className="space-y-2">
             <div className="flex items-center gap-2 font-semibold text-slate-900">
               <SlidersHorizontal className="w-4 h-4 text-blue-900" />
-              <h3>2. 분류 필터·정렬 및 빠른 열람</h3>
+              <h3><mark className="audit-highlight">2. 분류 필터·정렬 및 빠른 열람</mark></h3>
             </div>
             <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
               <li>
@@ -110,7 +110,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ isOpen, onClose }) => {
           <section className="space-y-2">
             <div className="flex items-center gap-2 font-semibold text-slate-900">
               <Sparkles className="w-4 h-4 text-blue-900" />
-              <h3>3. AI 핵심요약·즐겨찾기 및 개인 업무 메모</h3>
+              <h3><mark className="audit-highlight">3. AI 핵심요약·즐겨찾기 및 개인 업무 메모</mark></h3>
             </div>
             <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
               <li>
@@ -139,7 +139,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ isOpen, onClose }) => {
           <section className="space-y-2">
             <div className="flex items-center gap-2 font-semibold text-slate-900">
               <Dices className="w-4 h-4 text-blue-900" />
-              <h3>4. 오늘의 감사 1분 카드 및 랜덤 뽑기</h3>
+              <h3><mark className="audit-highlight">4. 오늘의 감사 1분 카드 및 랜덤 뽑기</mark></h3>
             </div>
             <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
               <li>
@@ -163,7 +163,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ isOpen, onClose }) => {
           <section className="space-y-2">
             <div className="flex items-center gap-2 font-semibold text-slate-900">
               <HelpCircle className="w-4 h-4 text-blue-900" />
-              <h3>5. 감사 퀴즈 (OX 미니 퀴즈)</h3>
+              <h3><mark className="audit-highlight">5. 감사 퀴즈 (OX 미니 퀴즈)</mark></h3>
             </div>
             <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
               <li>

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { Moon, Sun } from 'lucide-react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   auth,
@@ -91,6 +92,20 @@ function ViewLoadingFallback() {
 }
 
 type AppView = 'search' | 'quiz' | 'favorites' | 'admin';
+type ThemeMode = 'light' | 'dark';
+
+const THEME_STORAGE_KEY = 'suseong_audit_theme_v1';
+
+function readInitialTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'light';
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // Ignore storage access errors
+  }
+  return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+}
 
 const QUOTA_EXCEEDED_WITH_CACHE_MSG =
   'Firebase 무료 일일 읽기 할당량(50,000건/일)을 초과하여 브라우저에 캐시된 감사사례를 표시 중입니다. 실시간 갱신은 매일 한국시간 오후 5시경(태평양 표준시 자정) 할당량 초기화 후 재개됩니다.';
@@ -99,6 +114,7 @@ const QUOTA_EXCEEDED_NO_CACHE_MSG =
   'Firebase 무료 일일 읽기 할당량(50,000건/일)이 초과되어 현재 서버에서 감사사례를 불러올 수 없습니다. 할당량은 매일 한국시간 오후 5시경(태평양 표준시 자정)에 초기화됩니다.';
 
 function MainApp() {
+  const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
   const [activeView, setActiveView] = useState<AppView>('search');
   const [adminTabRequest, setAdminTabRequest] = useState<{
     tab: AdminTab;
@@ -109,6 +125,31 @@ function MainApp() {
     seq: number;
   } | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', theme === 'dark');
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== THEME_STORAGE_KEY) return;
+      if (e.newValue === 'dark' || e.newValue === 'light') {
+        setTheme(e.newValue);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
   const [localFavoriteIds, setLocalFavoriteIds] = useState<string[]>(() => getSavedFavoriteIds());
   const [cloudFavoriteIds, setCloudFavoriteIds] = useState<string[]>([]);
   const [cloudFavoritesReady, setCloudFavoritesReady] = useState(false);
@@ -1068,8 +1109,22 @@ function MainApp() {
             </nav>
           </LayoutGroup>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="relative isolate flex items-center shrink-0 md:justify-self-end">
+          {/* Zone 3: Theme Toggle & Primary Auth Action */}
+          <div className="relative isolate flex items-center gap-2 shrink-0 md:justify-self-end">
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
+              aria-pressed={theme === 'dark'}
+              title={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
+              className="theme-toggle-btn inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-900/25"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-300" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
             <button
               type="button"
               disabled={authBusy}

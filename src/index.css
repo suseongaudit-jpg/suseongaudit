@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Plus Jakarta Sans", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -641,4 +642,602 @@ button:disabled .daily-quiz-sparkle-text::after {
   }
 }
 
+/* ==========================================================================
+   Dark Mode Theme (toggled via html.dark from header toggle button)
+   Light mode remains completely unaffected.
+   ========================================================================== */
+html.dark {
+  color-scheme: dark;
+  background-color: #0b1220;
+  color: #f1f5f9;
+}
 
+html.dark body {
+  background-color: #0b1220;
+  color: #f1f5f9;
+}
+
+html.dark ::selection {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+/* Core Neutral Surfaces */
+html.dark .bg-white {
+  background-color: #0f172a;
+}
+
+html.dark .bg-slate-50 {
+  background-color: #0b1220;
+}
+
+html.dark .bg-slate-50\/70 {
+  background-color: rgba(22, 32, 51, 0.85);
+}
+
+html.dark .bg-slate-50\/60 {
+  background-color: rgba(22, 32, 51, 0.72);
+}
+
+html.dark .bg-slate-50\/50 {
+  background-color: rgba(22, 32, 51, 0.62);
+}
+
+html.dark .bg-slate-50\/40 {
+  background-color: rgba(22, 32, 51, 0.5);
+}
+
+html.dark .bg-slate-100 {
+  background-color: #162235;
+}
+
+html.dark .bg-slate-100\/90 {
+  background-color: rgba(22, 34, 53, 0.92);
+}
+
+html.dark .bg-slate-100\/80 {
+  background-color: rgba(22, 34, 53, 0.82);
+}
+
+html.dark .bg-slate-200 {
+  background-color: #1f2d44;
+}
+
+html.dark .bg-slate-200\/70 {
+  background-color: rgba(31, 45, 68, 0.78);
+}
+
+/* Active filter / category chips */
+html.dark .bg-slate-900 {
+  background-color: #1d4ed8;
+}
+
+/* Modal backdrops */
+html.dark .bg-slate-900\/40,
+html.dark .bg-slate-900\/45 {
+  background-color: rgba(2, 6, 23, 0.74);
+}
+
+/* Header & cards nested inside dark canvas */
+html.dark header.bg-white,
+html.dark footer.bg-white {
+  background-color: #0f172a;
+}
+
+/* Ensure nested bg-slate-50 inside cards reads distinctly from page canvas */
+html.dark .bg-white .bg-slate-50,
+html.dark header .bg-slate-50,
+html.dark [role="dialog"] .bg-slate-50,
+html.dark input.bg-slate-50,
+html.dark select.bg-slate-50,
+html.dark textarea.bg-slate-50 {
+  background-color: #162235;
+}
+
+/* Keep the official Suseong-gu slogan CI vivid and legible on dark header */
+html.dark .suseong-logo-btn {
+  background-color: #f8fafc;
+  border: 1px solid #334155;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+html.dark .suseong-logo-btn:hover {
+  background-color: #ffffff;
+}
+
+/* Preserve high-contrast white CTA button with sparkle text on quiz hero banner */
+html.dark button.bg-white.text-\[\#0f1f45\] {
+  background-color: #f8fafc;
+  color: #0f1f45;
+}
+
+html.dark button.bg-white.text-\[\#0f1f45\]:hover:not(:disabled) {
+  background-color: #eff6ff;
+}
+
+/* Borders & Dividers */
+html.dark .border-slate-100 {
+  border-color: #1b283d;
+}
+
+html.dark .border-slate-200 {
+  border-color: #243247;
+}
+
+html.dark .border-slate-200\/80 {
+  border-color: rgba(36, 50, 71, 0.85);
+}
+
+html.dark .border-slate-200\/70 {
+  border-color: rgba(36, 50, 71, 0.72);
+}
+
+html.dark .border-slate-300 {
+  border-color: #334155;
+}
+
+html.dark .border-slate-400 {
+  border-color: #475569;
+}
+
+html.dark .border-slate-900 {
+  border-color: #3b82f6;
+}
+
+html.dark .divide-slate-200 > :not(:last-child) {
+  border-color: #243247;
+}
+
+/* Neutral Typography */
+html.dark .text-slate-900 {
+  color: #f1f5f9;
+}
+
+html.dark .text-slate-800 {
+  color: #e2e8f0;
+}
+
+html.dark .text-slate-700 {
+  color: #cbd5e1;
+}
+
+html.dark .text-slate-600 {
+  color: #94a3b8;
+}
+
+html.dark .text-slate-500 {
+  color: #8ea0b8;
+}
+
+html.dark .text-slate-400 {
+  color: #64748b;
+}
+
+html.dark .text-slate-300 {
+  color: #475569;
+}
+
+/* Brand Blue Accents */
+html.dark .bg-blue-900 {
+  background-color: #2563eb;
+}
+
+html.dark .bg-blue-800 {
+  background-color: #3b82f6;
+}
+
+html.dark .border-blue-900 {
+  border-color: #3b82f6;
+}
+
+html.dark .border-l-blue-900 {
+  border-left-color: #3b82f6;
+}
+
+html.dark .border-blue-900\/40 {
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+html.dark .bg-blue-50 {
+  background-color: rgba(30, 58, 138, 0.3);
+}
+
+html.dark .bg-blue-50\/70 {
+  background-color: rgba(30, 58, 138, 0.24);
+}
+
+html.dark .bg-blue-50\/60 {
+  background-color: rgba(30, 58, 138, 0.2);
+}
+
+html.dark .bg-blue-50\/40 {
+  background-color: rgba(30, 58, 138, 0.16);
+}
+
+html.dark .bg-blue-100 {
+  background-color: rgba(30, 64, 175, 0.38);
+}
+
+html.dark .bg-blue-100\/80 {
+  background-color: rgba(30, 64, 175, 0.32);
+}
+
+html.dark .bg-blue-100\/70 {
+  background-color: rgba(30, 64, 175, 0.28);
+}
+
+html.dark .border-blue-100 {
+  border-color: rgba(96, 165, 250, 0.25);
+}
+
+html.dark .border-blue-200 {
+  border-color: rgba(96, 165, 250, 0.36);
+}
+
+html.dark .text-blue-950 {
+  color: #dbeafe;
+}
+
+html.dark .text-blue-900 {
+  color: #93c5fd;
+}
+
+html.dark .text-blue-800 {
+  color: #93c5fd;
+}
+
+html.dark .text-blue-700 {
+  color: #60a5fa;
+}
+
+/* AuditCaseCard AI Summary Gradient Band */
+html.dark .from-blue-50\/90 {
+  background-image: linear-gradient(
+    to bottom,
+    rgba(30, 58, 138, 0.34),
+    rgba(12, 74, 110, 0.24),
+    rgba(15, 23, 42, 0.42)
+  );
+}
+
+/* Emerald & Suseong Green Accents */
+html.dark .bg-emerald-50 {
+  background-color: rgba(6, 78, 59, 0.32);
+}
+
+html.dark .bg-emerald-50\/70 {
+  background-color: rgba(6, 78, 59, 0.28);
+}
+
+html.dark .bg-emerald-50\/50 {
+  background-color: rgba(6, 78, 59, 0.22);
+}
+
+html.dark .bg-emerald-50\/40 {
+  background-color: rgba(6, 78, 59, 0.18);
+}
+
+html.dark .bg-\[\#006B3F\]\/10 {
+  background-color: rgba(16, 185, 129, 0.18);
+}
+
+html.dark .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+html.dark .border-\[\#006B3F\] {
+  border-color: #10b981;
+}
+
+html.dark .accent-\[\#006B3F\] {
+  accent-color: #34d399;
+}
+
+html.dark .text-emerald-950 {
+  color: #d1fae5;
+}
+
+html.dark .text-emerald-900 {
+  color: #a7f3d0;
+}
+
+html.dark .text-emerald-800 {
+  color: #6ee7b7;
+}
+
+html.dark .text-emerald-700,
+html.dark .text-\[\#006B3F\],
+html.dark .text-\[\#006b3f\] {
+  color: #34d399;
+}
+
+/* Keep dark green icon on the white quiz hero CTA button crisp */
+html.dark button.bg-white.text-\[\#0f1f45\] .text-\[\#006B3F\] {
+  color: #006b3f;
+}
+
+/* Amber Accents */
+html.dark .bg-amber-50 {
+  background-color: rgba(120, 53, 15, 0.3);
+}
+
+html.dark .bg-amber-50\/55 {
+  background-color: rgba(120, 53, 15, 0.24);
+}
+
+html.dark .bg-amber-100\/70 {
+  background-color: rgba(146, 64, 14, 0.32);
+}
+
+html.dark .border-amber-200 {
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+html.dark .border-amber-200\/70 {
+  border-color: rgba(251, 191, 36, 0.25);
+}
+
+html.dark .border-amber-300 {
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+html.dark .border-amber-300\/70 {
+  border-color: rgba(251, 191, 36, 0.34);
+}
+
+html.dark .text-amber-950 {
+  color: #fef3c7;
+}
+
+html.dark .text-amber-900 {
+  color: #fde68a;
+}
+
+html.dark .text-amber-800 {
+  color: #fcd34d;
+}
+
+html.dark .text-amber-700 {
+  color: #fbbf24;
+}
+
+/* Red & Rose Accents */
+html.dark .bg-red-50 {
+  background-color: rgba(127, 29, 29, 0.3);
+}
+
+html.dark .bg-red-100 {
+  background-color: rgba(153, 27, 27, 0.36);
+}
+
+html.dark .border-red-200 {
+  border-color: rgba(248, 113, 113, 0.34);
+}
+
+html.dark .text-red-950 {
+  color: #fee2e2;
+}
+
+html.dark .text-red-900 {
+  color: #fecaca;
+}
+
+html.dark .text-red-800 {
+  color: #fca5a5;
+}
+
+html.dark .text-red-700 {
+  color: #f87171;
+}
+
+html.dark .bg-rose-50 {
+  background-color: rgba(136, 19, 55, 0.3);
+}
+
+html.dark .bg-rose-50\/70 {
+  background-color: rgba(136, 19, 55, 0.26);
+}
+
+html.dark .bg-rose-50\/40 {
+  background-color: rgba(136, 19, 55, 0.18);
+}
+
+html.dark .bg-rose-100 {
+  background-color: rgba(159, 18, 57, 0.36);
+}
+
+html.dark .border-rose-200 {
+  border-color: rgba(251, 113, 133, 0.34);
+}
+
+html.dark .text-rose-800 {
+  color: #fda4af;
+}
+
+html.dark .text-rose-700 {
+  color: #fb7185;
+}
+
+/* Form Controls & Focus States */
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+html.dark select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+/* Hover Utility Overrides */
+html.dark .hover\:bg-slate-50:hover {
+  background-color: #1b283d;
+}
+
+html.dark .hover\:bg-slate-100:hover {
+  background-color: #24344d;
+}
+
+html.dark .hover\:bg-slate-200:hover {
+  background-color: #2f4260;
+}
+
+html.dark .hover\:bg-blue-50:hover {
+  background-color: rgba(37, 99, 235, 0.24);
+}
+
+html.dark .hover\:bg-blue-100:hover,
+html.dark .hover\:bg-blue-100\/80:hover {
+  background-color: rgba(37, 99, 235, 0.34);
+}
+
+html.dark .hover\:bg-blue-800:hover {
+  background-color: #3b82f6;
+}
+
+html.dark .hover\:bg-emerald-50:hover {
+  background-color: rgba(6, 95, 70, 0.34);
+}
+
+html.dark .hover\:bg-amber-50:hover {
+  background-color: rgba(146, 64, 14, 0.34);
+}
+
+html.dark .hover\:bg-red-50:hover {
+  background-color: rgba(153, 27, 27, 0.3);
+}
+
+html.dark .hover\:bg-red-100:hover {
+  background-color: rgba(153, 27, 27, 0.42);
+}
+
+html.dark .hover\:bg-rose-50:hover {
+  background-color: rgba(159, 18, 57, 0.3);
+}
+
+html.dark .hover\:text-slate-900:hover {
+  color: #f8fafc;
+}
+
+html.dark .hover\:text-slate-800:hover {
+  color: #f1f5f9;
+}
+
+html.dark .hover\:text-slate-700:hover {
+  color: #e2e8f0;
+}
+
+html.dark .hover\:text-blue-900:hover,
+html.dark .hover\:text-blue-800:hover {
+  color: #bfdbfe;
+}
+
+html.dark .hover\:text-amber-950:hover {
+  color: #fef3c7;
+}
+
+html.dark .hover\:text-red-700:hover,
+html.dark .hover\:text-red-800:hover {
+  color: #fca5a5;
+}
+
+html.dark .hover\:border-slate-300:hover {
+  border-color: #475569;
+}
+
+html.dark .hover\:border-slate-400:hover {
+  border-color: #64748b;
+}
+
+html.dark .hover\:border-blue-200:hover {
+  border-color: rgba(96, 165, 250, 0.48);
+}
+
+/* Custom Animated Components in Dark Mode */
+html.dark .auth-logged-in-border {
+  background-image:
+    linear-gradient(#0f172a, #0f172a),
+    conic-gradient(
+      from var(--auth-border-angle),
+      #334155 0deg,
+      #334155 210deg,
+      #60a5fa 260deg,
+      #3b82f6 295deg,
+      #38bdf8 320deg,
+      #34d399 342deg,
+      #334155 360deg
+    );
+}
+
+html.dark .auth-logged-in-border:hover:not(:disabled) {
+  background-image:
+    linear-gradient(#172554, #172554),
+    conic-gradient(
+      from var(--auth-border-angle),
+      #334155 0deg,
+      #334155 210deg,
+      #60a5fa 260deg,
+      #3b82f6 295deg,
+      #38bdf8 320deg,
+      #34d399 342deg,
+      #334155 360deg
+    );
+}
+
+html.dark .ai-studio-search-shell {
+  background-color: #1e293b;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .ai-studio-search-shell::before {
+  opacity: 0.48;
+}
+
+html.dark .ai-studio-search-shell:hover::before {
+  opacity: 0.68;
+}
+
+html.dark .ai-studio-search-shell:focus-within::before {
+  opacity: 0.82;
+}
+
+html.dark .ai-shimmer-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 58, 138, 0.45) 0%,
+    rgba(59, 130, 246, 0.72) 32%,
+    rgba(56, 189, 248, 0.65) 50%,
+    rgba(59, 130, 246, 0.72) 68%,
+    rgba(30, 58, 138, 0.45) 100%
+  );
+  background-size: 200% 100%;
+}
+
+html.dark mark.audit-highlight {
+  background-image: linear-gradient(90deg, #fde047 0%, #facc15 100%);
+  color: #0f172a;
+}
+
+html.dark .quiz-start-border-spin {
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.32);
+}
+
+html.dark .quiz-start-border-spin::after {
+  background-color: #1e3a8a;
+}
+
+html.dark .quiz-start-border-spin:hover:not(:disabled)::after {
+  background-color: #2563eb;
+}
+
+html.dark .theme-toggle-btn {
+  background-color: #162235;
+  border-color: #334155;
+  color: #fde68a;
+}
+
+html.dark .theme-toggle-btn:hover {
+  background-color: #1f2f47;
+  border-color: #475569;
+  color: #fef3c7;
+}
