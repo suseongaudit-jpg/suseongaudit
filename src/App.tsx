@@ -994,7 +994,7 @@ function MainApp() {
             initial={prefersReducedMotion ? false : { opacity: 0, x: -6 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="suseong-logo-btn inline-flex items-center px-1.5 py-0.5 rounded-lg hover:bg-slate-50 active:scale-[0.99] transition-colors shrink-0 cursor-pointer md:justify-self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-900/25"
+            className="suseong-logo-btn inline-flex items-center px-1.5 py-0.5 rounded-lg active:scale-[0.99] transition-colors shrink-0 cursor-pointer md:justify-self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-900/25"
           >
             <SuseongMorphLogo />
           </motion.button>

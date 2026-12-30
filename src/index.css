@@ -734,15 +734,34 @@ html.dark textarea.bg-slate-50 {
   background-color: #162235;
 }
 
-/* Keep the official Suseong-gu slogan CI vivid and legible on dark header */
-html.dark .suseong-logo-btn {
-  background-color: #f8fafc;
-  border: 1px solid #334155;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+/* Blend Suseong-gu slogan logo seamlessly into the dark header (no white box) */
+html.dark .suseong-logo-btn,
+html.dark .suseong-logo-btn:hover {
+  background-color: transparent;
 }
 
-html.dark .suseong-logo-btn:hover {
-  background-color: #ffffff;
+html.dark .suseong-logo-svg,
+html.dark .suseong-logo-part {
+  mix-blend-mode: normal;
+}
+
+html.dark .suseong-part-hieut image,
+html.dark .suseong-part-bieup image,
+html.dark .suseong-part-siot1 image,
+html.dark .suseong-part-siot2 image,
+html.dark .suseong-part-tag1 image,
+html.dark .suseong-part-tag2 image {
+  filter: url(#suseong-dark-color);
+}
+
+html.dark .suseong-part-word image {
+  filter: url(#suseong-dark-word);
+}
+
+html.dark .suseong-logo-fallback-1,
+html.dark .suseong-logo-fallback-2 {
+  mix-blend-mode: screen;
+  filter: invert(1) hue-rotate(180deg) brightness(1.15) saturate(1.2);
 }
 
 /* Preserve high-contrast white CTA button with sparkle text on quiz hero banner */

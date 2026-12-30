@@ -105,6 +105,54 @@ export const SuseongMorphLogo: React.FC = () => {
         className="suseong-logo-svg w-full h-full block overflow-visible"
       >
         <defs>
+          {/* Dark-mode filter for colorful Suseong brand glyphs: removes white JPEG background & keeps colors crisp */}
+          <filter
+            id="suseong-dark-color"
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+            colorInterpolationFilters="sRGB"
+          >
+            <feColorMatrix
+              type="matrix"
+              values="1 0 0 0 0
+                      0 1 0 0 0
+                      0 0 1 0 0
+                      -1.10 -1.10 -1.10 0 3.15"
+              result="alphaKeyed"
+            />
+            <feColorMatrix
+              in="alphaKeyed"
+              type="saturate"
+              values="1.22"
+              result="saturated"
+            />
+            <feComponentTransfer in="saturated">
+              <feFuncR type="linear" slope="1.08" intercept="-0.03" />
+              <feFuncG type="linear" slope="1.08" intercept="-0.03" />
+              <feFuncB type="linear" slope="1.08" intercept="-0.03" />
+            </feComponentTransfer>
+          </filter>
+
+          {/* Dark-mode filter for dark charcoal wordmark (행복수성): renders crisp soft-white on transparent */}
+          <filter
+            id="suseong-dark-word"
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+            colorInterpolationFilters="sRGB"
+          >
+            <feColorMatrix
+              type="matrix"
+              values="0 0 0 0 0.945
+                      0 0 0 0 0.961
+                      0 0 0 0 0.976
+                      -0.43 -0.43 -0.43 0 1.26"
+            />
+          </filter>
+
           {LOGO_PARTS.map((part) => (
             <clipPath key={part.id} id={part.id}>
               <rect
